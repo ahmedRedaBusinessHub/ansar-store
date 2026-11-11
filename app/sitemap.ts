@@ -6,6 +6,8 @@ import { fetchTicketedMatches } from "@/lib/match-data";
 import { matchSitemapEntries, type TicketedMatch } from "@/lib/matches";
 import { newsSitemapEntries, type NewsItem } from "@/lib/news";
 import { fetchNewsPage } from "@/lib/news-data";
+import { fetchRentalCategories, fetchRentalServices, fetchRentalsEnabled } from "@/lib/rental-data";
+import { rentalSitemapEntries } from "@/lib/rentals";
 import { buildSitemap, contentHubSitemap, SITE_URL } from "@/lib/product-seo";
 import type { Product } from "@/lib/types";
 
@@ -40,11 +42,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
   const now = new Date();
   const seasonPass: MetadataRoute.Sitemap = [{ url: `${SITE_URL}/season-pass`, lastModified: now, changeFrequency: "weekly", priority: 0.7 }];
+  let rentals: MetadataRoute.Sitemap = [];
+  try {
+    if (await fetchRentalsEnabled()) {
+      const [categories, services] = await Promise.all([fetchRentalCategories(), fetchRentalServices()]);
+      rentals = rentalSitemapEntries(categories, services, now);
+    }
+  } catch {
+    rentals = []; // a failed rentals fetch drops only the rentals entries
+  }
   return [
     ...buildSitemap(products, now),
     ...matchSitemapEntries(matches, now),
     ...eventSitemapEntries(events, now),
     ...seasonPass,
+    ...rentals,
     ...contentHubSitemap(now),
     ...newsSitemapEntries(news, now),
   ];

@@ -160,3 +160,16 @@ test("parseTicketCheckoutParams: event and event-add kinds", () => {
   assert.equal(parseTicketCheckoutParams(new URLSearchParams({ event: SUB, pass: SUB })), null);
 });
 
+test("parseTicketCheckoutParams: rental kind and mutual exclusion", () => {
+  const RENTAL = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const SERVICE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const p = (q: Record<string, string>) => parseTicketCheckoutParams(new URLSearchParams(q));
+  assert.deepEqual(p({ rental: RENTAL, s: SERVICE }), { kind: "rental", bookingId: RENTAL, serviceId: SERVICE });
+  assert.deepEqual(p({ rental: RENTAL }), { kind: "rental", bookingId: RENTAL, serviceId: null });
+  assert.deepEqual(p({ rental: RENTAL, s: "not-a-uuid" }), { kind: "rental", bookingId: RENTAL, serviceId: null });
+  assert.equal(p({ rental: "bad" }), null);
+  assert.equal(p({ rental: RENTAL, event: SERVICE }), null);
+  assert.equal(p({ rental: RENTAL, pass: SERVICE }), null);
+  assert.equal(p({ rental: RENTAL, booking: SERVICE }), null);
+});
+

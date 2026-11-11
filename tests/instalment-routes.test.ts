@@ -180,6 +180,56 @@ test("instalments checkout: happy path returns 201 with session info and sends c
   }
 });
 
+test("instalments checkout: rentalBookingId sends entity_type RENTAL_BOOKING and return_channel WEB", async () => {
+  const RENTAL = "88888888-8888-4888-8888-888888888888";
+  const api = mockApi({
+    "POST /api/v2/payments/instalments/checkout": ok({
+      payment_id: PAYMENT,
+      checkout_url: "https://checkout-sandbox.tamara.co/abc",
+    }, 201),
+  });
+  try {
+    const response = await checkout(req("/api/payments/instalments/checkout", { rentalBookingId: RENTAL, amount: 25000 }));
+    assert.equal(response.status, 201);
+    assert.deepEqual(await response.json(), {
+      paymentId: PAYMENT,
+      checkoutUrl: "https://checkout-sandbox.tamara.co/abc",
+    });
+    const call = api.calls[0];
+    assert.deepEqual(call?.body, {
+      entity_type: "RENTAL_BOOKING",
+      entity_id: RENTAL,
+      amount: 25000,
+      currency: "SAR",
+      locale: "ar",
+      return_channel: "WEB",
+    });
+    assert.equal(call?.auth, "Bearer tok");
+  } finally {
+    api.restore();
+  }
+});
+
+test("instalments eligibility: rentalBookingId sends entity_type RENTAL_BOOKING to upstream", async () => {
+  const RENTAL = "88888888-8888-4888-8888-888888888888";
+  const api = mockApi({
+    "GET /api/v2/payments/instalments/eligibility": ok({ available: true, instalments: 4, instalment_amount: 6250 }),
+  });
+  try {
+    const response = await eligibility(req(`/api/payments/instalments/eligibility?rentalBookingId=${RENTAL}&amount=25000`));
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      available: true,
+      instalments: 4,
+      instalmentAmountHalalah: 6250,
+    });
+    const call = api.calls[0];
+    assert.equal(call?.path, `/api/v2/payments/instalments/eligibility?entity_type=RENTAL_BOOKING&entity_id=${RENTAL}&amount=25000&currency=SAR`);
+  } finally {
+    api.restore();
+  }
+});
+
 test("instalments checkout: untrusted checkout URL returns 503 upstream_unavailable", async () => {
   const api = mockApi({
     "POST /api/v2/payments/instalments/checkout": ok({

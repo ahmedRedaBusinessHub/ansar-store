@@ -30,12 +30,18 @@ const ERRORS: Record<InstalmentEntity["type"], Record<string, string>> = {
     ENTITY_NOT_AWAITING_PAYMENT: "هذه التذكرة مدفوعة أو انتهت مهلة حجزها.",
     INSTALMENTS_AMOUNT_OUT_OF_RANGE: "سعر التذاكر خارج حدود التقسيط مع تمارا.",
   },
+  RENTAL_BOOKING: {
+    AMOUNT_MISMATCH: "تغيّر مبلغ الحجز. حدّث الصفحة ثم حاول مجددًا.",
+    ENTITY_NOT_AWAITING_PAYMENT: "انتهت مهلة الحجز أو تم دفعه.",
+    INSTALMENTS_AMOUNT_OUT_OF_RANGE: "مبلغ الحجز خارج حدود التقسيط مع تمارا.",
+  },
 };
 const SIGN_IN: Record<InstalmentEntity["type"], string> = {
   ORDER: "سجّل الدخول من صفحة المتجر ثم عد لإكمال الدفع.",
   SEASON_PASS: "سجّل الدخول من صفحة التذكرة الموسمية ثم عد لإكمال الدفع.",
   EVENT: "سجّل الدخول من صفحة الفعالية ثم عد لإكمال الدفع.",
   MATCH_BOOKING: "سجّل الدخول من صفحة المباراة ثم حاول مجددًا.",
+  RENTAL_BOOKING: "سجّل الدخول من صفحة الخدمة ثم عد لإكمال الدفع.",
 };
 
 /** Tamara instalments for a store order, season pass, or event booking: shown only when web-api says it is eligible. Redirects to Tamara's hosted checkout. */

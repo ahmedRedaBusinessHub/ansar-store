@@ -21,6 +21,17 @@ test("season pass: success → ticket result page; failure → ticket pay page",
   });
 });
 
+test("rental booking: success → ticket result page with rental; failure/cancel → ticket pay page with rental and back /my-rentals", () => {
+  const rental = { entityType: "RENTAL_BOOKING", entityId: E };
+  assert.deepEqual(tamaraReturnAction("success", P, E, rental), { kind: "redirect", to: `/checkout/tickets/result?payment=${P}&rental=${E}` });
+  assert.deepEqual(tamaraReturnAction("cancel", P, E, rental), {
+    kind: "retry", outcome: "cancel", retryHref: `/checkout/tickets/pay?rental=${E}`, backHref: "/my-rentals", backLabel: "حجوزات المرافق",
+  });
+  assert.deepEqual(tamaraReturnAction("failure", P, E, rental), {
+    kind: "retry", outcome: "failure", retryHref: `/checkout/tickets/pay?rental=${E}`, backHref: "/my-rentals", backLabel: "حجوزات المرافق",
+  });
+});
+
 test("no lookup, a mismatched entity id, or another type → neutral", () => {
   assert.deepEqual(tamaraReturnAction("success", P, E, null), { kind: "neutral" });
   assert.deepEqual(tamaraReturnAction("success", P, E, { entityType: "SEASON_PASS", entityId: P }), { kind: "neutral" });

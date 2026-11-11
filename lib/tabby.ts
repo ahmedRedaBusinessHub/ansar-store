@@ -24,12 +24,13 @@ export function tabbyRejectionMessage(reason: string | null | undefined): string
   }
 }
 
-export function entityIdKey(entity: InstalmentEntity): "orderId" | "passId" | "subscriptionId" | "bookingId" {
+export function entityIdKey(entity: InstalmentEntity): "orderId" | "passId" | "subscriptionId" | "bookingId" | "rentalBookingId" {
   switch (entity.type) {
     case "ORDER": return "orderId";
     case "SEASON_PASS": return "passId";
     case "EVENT": return "subscriptionId";
     case "MATCH_BOOKING": return "bookingId";
+    case "RENTAL_BOOKING": return "rentalBookingId";
   }
 }
 

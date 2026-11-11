@@ -45,6 +45,17 @@ test("status returns the entity of a season-pass payment", async () => {
   }
 });
 
+test("status returns the entity of a rental payment", async () => {
+  const api = mockApi({ [`GET /api/v2/payments/${P}`]: ok({ status: "PAID", entity_type: "RENTAL_BOOKING", entity_id: B }) });
+  try {
+    const response = await status(get(`/api/ticket-payments/${P}`), ctx(P));
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { paymentId: P, status: "PAID", entityType: "RENTAL_BOOKING", entityId: B });
+  } finally {
+    api.restore();
+  }
+});
+
 test("status: a store-order payment looks missing (404)", async () => {
   const api = mockApi({ [`GET /api/v2/payments/${P}`]: ok({ status: "PAID", entity_type: "ORDER", entity_id: B }) });
   try {

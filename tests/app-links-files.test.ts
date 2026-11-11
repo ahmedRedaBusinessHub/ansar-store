@@ -7,8 +7,11 @@ import { spawnSync } from "node:child_process";
 
 const script = resolve("scripts/generate-app-links.mjs");
 const fingerprint = Array(32).fill("AA").join(":");
+// App-claimed paths only: handoff (/open), products, and the three public rental browse pages.
+// Checkout, payment returns, wizards and my-rentals must never be claimed (spec 2026-11-08 §7.3).
+const LINK_PATHS = ["/open", "/products/*", "/rentals", "/rentals/service/*", "/rentals/category/*"];
 
-test("association generator scopes this app to /open and product pages", () => {
+test("association generator scopes this app to /open, product and rental pages", () => {
   const cwd = mkdtempSync(join(tmpdir(), "ansar-links-"));
   try {
     const env = { ...process.env, ANSAR_APPLE_TEAM_ID: "ABCDE12345", ANSAR_PLAY_SHA256: fingerprint };
@@ -17,7 +20,7 @@ test("association generator scopes this app to /open and product pages", () => {
     const dir = join(cwd, "public/.well-known");
     const apple = JSON.parse(readFileSync(join(dir, "apple-app-site-association"), "utf8"));
     const android = JSON.parse(readFileSync(join(dir, "assetlinks.json"), "utf8"));
-    assert.deepEqual(apple.applinks.details, [{ appID: "ABCDE12345.com.alansar", paths: ["/open", "/products/*"] }]);
+    assert.deepEqual(apple.applinks.details, [{ appID: "ABCDE12345.com.alansar", paths: LINK_PATHS }]);
     assert.equal(android[0].target.package_name, "sa.alansar");
     assert.deepEqual(android[0].target.sha256_cert_fingerprints, [fingerprint]);
   } finally { rmSync(cwd, { recursive: true, force: true }); }
@@ -33,4 +36,12 @@ test("invalid identifiers never create an association file", () => {
     assert.equal(existsSync(join(cwd, "public/.well-known/assetlinks.json")), false);
     assert.equal(existsSync(join(cwd, "public/.well-known/apple-app-site-association")), false);
   } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test("the committed apple-app-site-association claims exactly LINK_PATHS", () => {
+  const apple = JSON.parse(readFileSync("public/.well-known/apple-app-site-association", "utf8"));
+  assert.deepEqual(
+    apple.applinks.details,
+    [{ appID: "BK8Q557TQB.com.alansar", paths: LINK_PATHS }],
+  );
 });

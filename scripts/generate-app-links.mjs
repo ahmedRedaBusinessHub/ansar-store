@@ -8,8 +8,10 @@ if (!/^([A-F0-9]{2}:){31}[A-F0-9]{2}$/.test(fingerprint ?? "")) throw new Error(
 
 const dir = resolve("public/.well-known");
 await mkdir(dir, { recursive: true });
-// Product paths ship in the same native release as /open (spec 2026-10-12 D8). Never add checkout or payment paths.
-const apple = { applinks: { apps: [], details: [{ appID: `${teamId}.com.alansar`, paths: ["/open", "/products/*"] }] } };
+// App-claimed paths: the /open handoff, product pages, and the three public rental browse pages
+// (spec 2026-11-08 §7.3). Never add checkout, payment-return, /rentals/book, /rentals/quote or /my-rentals paths.
+const linkPaths = ["/open", "/products/*", "/rentals", "/rentals/service/*", "/rentals/category/*"];
+const apple = { applinks: { apps: [], details: [{ appID: `${teamId}.com.alansar`, paths: linkPaths }] } };
 const android = [{
   relation: ["delegate_permission/common.handle_all_urls"],
   target: { namespace: "android_app", package_name: "sa.alansar", sha256_cert_fingerprints: [fingerprint] },

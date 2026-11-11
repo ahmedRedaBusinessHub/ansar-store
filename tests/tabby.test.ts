@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isTabbyCheckoutUrl, tabbyRejectionMessage } from "../lib/tabby";
+import { entityIdKey, isTabbyCheckoutUrl, tabbyRejectionMessage } from "../lib/tabby";
 import { instalmentEntity } from "../lib/tamara";
 
 const ORDER = "44444444-4444-4444-8444-444444444444";
@@ -56,4 +56,8 @@ test("instalmentEntity supports bookingId as MATCH_BOOKING and enforces single c
   assert.deepEqual(instalmentEntity({ bookingId: BOOKING }), { type: "MATCH_BOOKING", id: BOOKING });
   assert.equal(instalmentEntity({ bookingId: BOOKING, orderId: ORDER }), null);
   assert.equal(instalmentEntity({ bookingId: "not-a-uuid" }), null);
+});
+
+test("entityIdKey maps RENTAL_BOOKING to rentalBookingId", () => {
+  assert.equal(entityIdKey({ type: "RENTAL_BOOKING", id: BOOKING } as any), "rentalBookingId");
 });

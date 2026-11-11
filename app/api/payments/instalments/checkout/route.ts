@@ -7,12 +7,13 @@ import { upstream, UpstreamError } from "@/lib/upstream";
 import { fail, readBody, tokenOrNull, upstreamFailure, uuid } from "../../../checkout/shared";
 
 export const runtime = "nodejs";
-// Exactly one of orderId (store order) / passId (season pass) / subscriptionId (event booking) / bookingId (match booking); instalmentEntity enforces it.
+// Exactly one of orderId (store order) / passId (season pass) / subscriptionId (event booking) / bookingId (match booking) / rentalBookingId (rental booking); instalmentEntity enforces it.
 const schema = z.object({
   orderId: z.string().optional(),
   passId: z.string().optional(),
   subscriptionId: z.string().optional(),
   bookingId: z.string().optional(),
+  rentalBookingId: z.string().optional(),
   amount: z.number().int().positive().max(100_000_000),
   provider: z.enum(["tamara", "tabby"]).optional(),
   buyerEmail: z.string().trim().email().max(254).optional(),

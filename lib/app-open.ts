@@ -36,3 +36,9 @@ export function storeBadgesFor(device: Device | null): Exclude<Device, "other">[
 export function androidMatchIntentUrl(matchId: string): string {
   return `intent://matches/${matchId}#Intent;scheme=alansar;package=sa.alansar;S.browser_fallback_url=${encodeURIComponent(STORE_URLS.android)};end`;
 }
+
+// Rental service pages (spec 2026-11-08 storefront rentals): opens /rentals/service/{id}
+// in the installed app, or Google Play when the app is missing.
+export function androidRentalIntentUrl(serviceId: string): string {
+  return `intent://rentals/service/${serviceId}#Intent;scheme=alansar;package=sa.alansar;S.browser_fallback_url=${encodeURIComponent(STORE_URLS.android)};end`;
+}

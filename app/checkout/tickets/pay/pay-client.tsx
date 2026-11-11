@@ -7,6 +7,7 @@ import TabbyOption from "../../pay/tabby-option";
 import { loadMoyasar } from "@/lib/moyasar-loader";
 import { moyasarMethodConfig, readMethodFlags } from "@/lib/payment-methods";
 import type { PendingPayment } from "@/lib/pending-payment";
+import { rentalErrorMessage } from "@/lib/rentals";
 import { formatClock, holdSecondsLeft, parseTicketCheckoutParams, type TicketCheckoutTarget } from "@/lib/season-pass";
 
 const money = (halalah: number) => `${new Intl.NumberFormat("ar-SA", { maximumFractionDigits: 2 }).format(halalah / 100)} ر.س`;
@@ -56,6 +57,20 @@ function copyFor(target: TicketCheckoutTarget): Copy {
       expired: "انتهت مهلة الحجز. ابدأ من جديد من صفحة التذكرة الموسمية.",
     };
   }
+  if (target.kind === "rental") {
+    const backHref = target.serviceId ? `/rentals/service/${target.serviceId}` : "/rentals";
+    return {
+      title: "دفع حجز المرفق",
+      intentUrl: `/api/rentals/bookings/${target.bookingId}/intent`,
+      resultQuery: `rental=${target.bookingId}`,
+      backHref,
+      backLabel: target.serviceId ? "العودة إلى الخدمة" : "العودة إلى تأجير المرافق",
+      signIn: "سجّل الدخول من صفحة الخدمة ثم أعد المحاولة.",
+      restart: "انتهت مهلة هذا الحجز أو تم دفعه. ابدأ من جديد.",
+      timer: "المواعيد محجوزة لك لمدة",
+      expired: "انتهت مهلة الحجز. ارجع إلى «حجوزات المرافق» وابدأ من جديد.",
+    };
+  }
   return {
     title: "دفع التذاكر",
     intentUrl: `/api/match-bookings/${target.bookingId}/intent`,
@@ -103,13 +118,17 @@ function TicketPayment({ target, expires }: { target: TicketCheckoutTarget; expi
       .then(async (response) => {
         const body = await response.json().catch(() => ({}));
         if (response.status === 401) { setError(copy.signIn); return; }
+        if (target.kind === "rental" && (response.status === 409 || response.status === 422)) {
+          setError(rentalErrorMessage(body?.code).message);
+          return;
+        }
         if (body?.code === "EVENT_FULLY_BOOKED" || body?.code === "INSUFFICIENT_SLOTS") { setError("اكتمل الحجز لهذه الفعالية ولم يعد بالإمكان الدفع."); return; }
         if (response.status === 404 || body?.code === "INVALID_STATUS") { setError(copy.restart); return; }
         if (!response.ok) { setError("تعذّر تجهيز الدفع الآن. حاول بعد قليل."); return; }
         setPayment(body as PendingPayment);
       })
       .catch(() => setError("تعذّر الاتصال. تحقق من الإنترنت وحاول مجددًا."));
-  }, [copy.intentUrl, copy.signIn, copy.restart]);
+  }, [copy.intentUrl, copy.signIn, copy.restart, target.kind]);
 
   useEffect(() => {
     if (!payment || expired) return;
@@ -149,9 +168,11 @@ function TicketPayment({ target, expires }: { target: TicketCheckoutTarget; expi
             {target.kind === "pass" && payment && <TamaraOption entity={{ type: "SEASON_PASS", id: target.passId }} amountHalalah={payment.amountHalalah} />}
             {target.kind === "event" && payment && <TamaraOption entity={{ type: "EVENT", id: target.subscriptionId }} amountHalalah={payment.amountHalalah} />}
             {target.kind === "booking" && payment && <TamaraOption entity={{ type: "MATCH_BOOKING", id: target.bookingId }} amountHalalah={payment.amountHalalah} />}
+            {target.kind === "rental" && payment && <TamaraOption entity={{ type: "RENTAL_BOOKING", id: target.bookingId }} amountHalalah={payment.amountHalalah} />}
             {target.kind === "pass" && payment && <TabbyOption entity={{ type: "SEASON_PASS", id: target.passId }} amountHalalah={payment.amountHalalah} />}
             {target.kind === "event" && payment && <TabbyOption entity={{ type: "EVENT", id: target.subscriptionId }} amountHalalah={payment.amountHalalah} />}
             {target.kind === "booking" && payment && <TabbyOption entity={{ type: "MATCH_BOOKING", id: target.bookingId }} amountHalalah={payment.amountHalalah} />}
+            {target.kind === "rental" && payment && <TabbyOption entity={{ type: "RENTAL_BOOKING", id: target.bookingId }} amountHalalah={payment.amountHalalah} />}
           </>}
       <a className="co-back" href={copy.backHref}>{copy.backLabel}</a>
     </div>

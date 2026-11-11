@@ -1,113 +1,63 @@
-"use client";
+import type { Metadata } from "next";
+import OpenClient from "./open-client";
+import { STORE_NAME } from "@/lib/product-seo";
+import { fetchRentalService } from "@/lib/rental-data";
+import { openRedirectTarget } from "@/lib/rentals";
 
-import { useEffect, useState } from "react";
-import Image from "next/image";
-import { appLaunchUrl, detectDevice, STORE_URLS, type Device } from "@/lib/app-open";
-import styles from "./open.module.css";
-import { Loader2, ArrowLeft, Smartphone } from "lucide-react";
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-export default function OpenPage() {
-  const [device, setDevice] = useState<Device | null>(null);
-  const [launching, setLaunching] = useState(false);
+const SERVICE_PREFIX = "/rentals/service/";
+const DESCRIPTION_MAX = 160;
 
-  useEffect(() => {
-    const detected = detectDevice(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
-    setDevice(detected);
+/** Next collapses repeated query keys into arrays — rebuild a URLSearchParams so every `to` stays visible. */
+function toUrlSearchParams(params: Record<string, string | string[] | undefined>): URLSearchParams {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (Array.isArray(value)) for (const item of value) search.append(key, item);
+    else if (typeof value === "string") search.append(key, value);
+  }
+  return search;
+}
 
-    if (detected === "other") {
-      window.location.replace("/");
-      return;
-    }
+async function targetService(target: string | null) {
+  if (!target?.startsWith(SERVICE_PREFIX)) return null; // category targets have no service preview
+  try {
+    return await fetchRentalService(target.slice(SERVICE_PREFIX.length));
+  } catch {
+    return null; // web-api down: the handoff still works, only the preview falls back
+  }
+}
 
-    // Coming back from the store or the app: show the buttons instead of bouncing again.
-    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-    if (nav?.type === "back_forward") return;
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const service = await targetService(openRedirectTarget(toUrlSearchParams(await searchParams)));
+  if (!service) {
+    // Plain /open stays a private handoff page (root layout: /open sets noindex itself).
+    return { robots: { index: false, follow: false } };
+  }
+  const description = service.description_ar.slice(0, DESCRIPTION_MAX);
+  const path = `${SERVICE_PREFIX}${service.id}`;
+  return {
+    title: `${service.name_ar} | تأجير المرافق | ${STORE_NAME}`,
+    description,
+    // The layout noindexes /open, but link previews (WhatsApp) require a crawlable page —
+    // re-allow crawling here; the canonical keeps the service page as the indexed URL.
+    robots: { index: true, follow: true },
+    // The service page is the real destination — let crawlers consolidate `/open` onto it.
+    alternates: { canonical: path },
+    openGraph: {
+      type: "website",
+      url: path,
+      siteName: STORE_NAME,
+      locale: "ar_SA",
+      title: service.name_ar,
+      description,
+      ...(service.cover ? { images: [{ url: service.cover.url }] } : {}),
+    },
+    twitter: { card: service.cover ? "summary_large_image" : "summary", title: service.name_ar, description },
+  };
+}
 
-    // Reaching this page means the OS did not hand the link to the app (not installed, or an
-    // installed build without verified links). Try the app, then send the user to the store if
-    // the page is still in front.
-    setLaunching(true);
-    const fallback = window.setTimeout(() => {
-      if (document.visibilityState === "visible") window.location.href = STORE_URLS[detected];
-      setLaunching(false);
-    }, 1800);
-    const cancel = () => {
-      if (document.visibilityState === "hidden") {
-        window.clearTimeout(fallback);
-        setLaunching(false);
-      }
-    };
-    document.addEventListener("visibilitychange", cancel);
-    window.addEventListener("pagehide", cancel);
-    window.location.href = appLaunchUrl(detected);
-
-    return () => {
-      window.clearTimeout(fallback);
-      document.removeEventListener("visibilitychange", cancel);
-      window.removeEventListener("pagehide", cancel);
-    };
-  }, []);
-
-  return (
-    <main className={styles.main}>
-      <div className={styles.backgroundGlow} />
-
-      <div className={styles.card}>
-        <div className={styles.logoWrapper}>
-          <Image
-            src="/images/crest.svg"
-            alt="نادي الأنصار"
-            width={80}
-            height={80}
-            priority
-            className={styles.logo}
-          />
-        </div>
-
-        <div className={styles.content}>
-          <h1 className={styles.title}>تطبيق الأنصار</h1>
-          <p className={styles.subtitle}>الوجهة الرقمية الرسمية لعشاق النادي</p>
-
-          {!device && (
-            <div className={styles.loading}>
-              <Loader2 className={styles.spinner} />
-              <span>جاري التحقق من جهازك...</span>
-            </div>
-          )}
-
-          {launching && (
-            <div className={styles.loading}>
-              <Loader2 className={styles.spinner} />
-              <span>جاري فتح التطبيق...</span>
-            </div>
-          )}
-
-          {device && device !== "other" && !launching && (
-            <nav aria-label="خيارات التطبيق" className={styles.actions}>
-              <a href={appLaunchUrl(device)} className={styles.primaryBtn}>
-                <span>فتح التطبيق</span>
-              </a>
-              <a href={STORE_URLS[device]} className={styles.secondaryBtn}>
-                <span>تحميل التطبيق</span>
-              </a>
-            </nav>
-          )}
-
-          {device === "other" && (
-            <div className={styles.desktopFallback}>
-              <div className={styles.deviceIcon}>
-                <Smartphone size={32} />
-              </div>
-              <p>يرجى فتح هذا الرابط من هاتفك المحمول للحصول على أفضل تجربة.</p>
-            </div>
-          )}
-        </div>
-
-        <a href="/" className={styles.tertiaryLink}>
-          <span>الاستمرار إلى المتجر الإلكتروني</span>
-          <ArrowLeft size={16} />
-        </a>
-      </div>
-    </main>
-  );
+export default async function Page({ searchParams }: Props) {
+  const target = openRedirectTarget(toUrlSearchParams(await searchParams));
+  return <OpenClient target={target} />;
 }

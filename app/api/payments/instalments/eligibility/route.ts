@@ -27,7 +27,7 @@ const tabbyEligibilitySchema = z.object({
 const tabbyUnavailable = { available: false, reason: "UNAVAILABLE", rejectionReason: null, instalments: null, instalmentAmountHalalah: null };
 
 // Tamara & Tabby eligibility is advisory: any upstream problem just hides the option (never an error page).
-// Exactly one of ?orderId= (store order), ?passId= (season pass), ?subscriptionId= (event booking), or ?bookingId= (match booking).
+// Exactly one of ?orderId= (store order), ?passId= (season pass), ?subscriptionId= (event booking), ?bookingId= (match booking), or ?rentalBookingId= (rental booking).
 export async function GET(request: NextRequest) {
   const token = tokenOrNull(request);
   if (!token) return fail(401, "unauthenticated");
@@ -37,6 +37,7 @@ export async function GET(request: NextRequest) {
     passId: params.get("passId") ?? undefined,
     subscriptionId: params.get("subscriptionId") ?? undefined,
     bookingId: params.get("bookingId") ?? undefined,
+    rentalBookingId: params.get("rentalBookingId") ?? undefined,
   });
   const amount = amountSchema.safeParse(params.get("amount"));
   if (!entity || !amount.success) return fail(400, "invalid_input");

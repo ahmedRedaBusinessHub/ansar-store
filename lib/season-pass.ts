@@ -184,23 +184,31 @@ export type TicketCheckoutTarget =
   | { kind: "booking"; bookingId: string; matchId: string | null }
   | { kind: "pass"; passId: string }
   | { kind: "event"; subscriptionId: string; eventId: string | null }
-  | { kind: "event-add"; subscriptionId: string; paymentId: string; eventId: string | null };
+  | { kind: "event-add"; subscriptionId: string; paymentId: string; eventId: string | null }
+  | { kind: "rental"; bookingId: string; serviceId: string | null };
 
 /**
- * `?booking=` (match tickets, optional `&match=`), `?pass=` (season pass) or `?event=` (event booking,
- * optional `&e={eventId}`; with `&add={paymentId}` it pays an add-tickets payment). Exactly one, UUIDs.
+ * `?booking=` (match tickets, optional `&match=`), `?pass=` (season pass), `?event=` (event booking,
+ * optional `&e={eventId}`; with `&add={paymentId}` it pays an add-tickets payment), or `?rental=`
+ * (facility rental, optional `&s={serviceId}`). Exactly one, UUIDs.
  */
 export function parseTicketCheckoutParams(params: URLSearchParams): TicketCheckoutTarget | null {
   const booking = params.get("booking");
   const pass = params.get("pass");
   const event = params.get("event");
-  if ([booking, pass, event].filter((value) => value !== null).length !== 1) return null;
+  const rental = params.get("rental");
+  if ([booking, pass, event, rental].filter((value) => value !== null).length !== 1) return null;
   if (booking !== null) {
     if (!isUuid(booking)) return null;
     const match = params.get("match");
     return { kind: "booking", bookingId: booking, matchId: isUuid(match) ? match : null };
   }
   if (pass !== null) return isUuid(pass) ? { kind: "pass", passId: pass } : null;
+  if (rental !== null) {
+    if (!isUuid(rental)) return null;
+    const service = params.get("s");
+    return { kind: "rental", bookingId: rental, serviceId: isUuid(service) ? service : null };
+  }
   if (!isUuid(event)) return null;
   const eventIdParam = params.get("e");
   const eventId = isUuid(eventIdParam) ? eventIdParam : null;

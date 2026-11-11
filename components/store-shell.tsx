@@ -31,6 +31,18 @@ export type StoreShellNav = {
   isShopAllActive: boolean;
 };
 
+/** "تأجير المرافق" shows only while the platform flag is on (cached per page load). The link starts hidden, so it never flashes on when the flag is off. */
+let rentalsEnabledPromise: Promise<boolean> | null = null;
+function fetchRentalsEnabledFlag(): Promise<boolean> {
+  if (!rentalsEnabledPromise) {
+    rentalsEnabledPromise = fetch("/api/rentals/enabled")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body) => Boolean((body as { enabled?: unknown } | null)?.enabled))
+      .catch(() => false);
+  }
+  return rentalsEnabledPromise;
+}
+
 export type StoreShellSearch = {
   query: string;
   onQueryChange: (query: string) => void;
@@ -51,6 +63,7 @@ export function StoreShell({ store, nav, search, children }: StoreShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [policy, setPolicy] = useState<StorePolicy | null>(null);
   const [toast, setToast] = useState("");
+  const [rentalsEnabled, setRentalsEnabled] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const shop = useShop(store.products, store.shipping);
   const session = useSession();
@@ -78,6 +91,12 @@ export function StoreShell({ store, nav, search, children }: StoreShellProps) {
   }, [toast]);
 
   useEffect(() => { if (searchOpen) searchRef.current?.focus(); }, [searchOpen]);
+
+  useEffect(() => {
+    let mounted = true;
+    fetchRentalsEnabledFlag().then((enabled) => { if (mounted) setRentalsEnabled(enabled); });
+    return () => { mounted = false; };
+  }, []);
 
   const closeMenuThen = (action: () => void) => () => { setMenuOpen(false); action(); };
 
@@ -112,10 +131,12 @@ export function StoreShell({ store, nav, search, children }: StoreShellProps) {
         <a {...navLink("/matches")}>تذاكر المباريات</a>
         <a {...navLink("/season-pass")}>التذكرة الموسمية</a>
         <a {...navLink("/events")}>الفعاليات</a>
+        {rentalsEnabled && <a {...navLink("/rentals")}>تأجير المرافق</a>}
         <a {...navLink("/news")}>الأخبار</a>
         <a {...navLink("/gallery", { also: ["/videos"], className: "nav-wide-only" })}>المعرض</a>
         {session.user && <a {...navLink("/orders")}>طلباتي</a>}
         {session.user && <a {...navLink("/tickets")}>تذاكري</a>}
+        {session.user && rentalsEnabled && <a {...navLink("/my-rentals")}>حجوزات المرافق</a>}
         <a href={nav.storyHref}>حكايتنا</a>
       </nav>
       <div className="header-actions">
@@ -127,7 +148,7 @@ export function StoreShell({ store, nav, search, children }: StoreShellProps) {
         <button className="cart-trigger" title="سلة التسوق" aria-label={`سلة التسوق، ${count} منتجات`} onClick={() => setCartOpen(true)}><ShoppingBag size={21} /><span className="cart-word">السلة</span><span className="cart-count">{count}</span></button>
       </div>
     </header>
-    {menuOpen && <nav className="mobile-nav" aria-label="قائمة الموبايل"><button className={nav.isShopAllActive ? "active" : undefined} aria-current={nav.isShopAllActive ? "page" : undefined} onClick={closeMenuThen(nav.onShopAll)}>اكتشف المجموعة <ArrowLeft size={17} /></button><a {...navLink("/matches")}>تذاكر المباريات <ArrowLeft size={17} /></a><a {...navLink("/season-pass")}>التذكرة الموسمية <ArrowLeft size={17} /></a><a {...navLink("/events")}>الفعاليات <ArrowLeft size={17} /></a><a {...navLink("/news")}>الأخبار <ArrowLeft size={17} /></a><a {...navLink("/gallery", { also: ["/videos"] })}>المعرض <ArrowLeft size={17} /></a>{session.user && <><a {...navLink("/orders")}>طلباتي <ArrowLeft size={17} /></a><a {...navLink("/tickets")}>تذاكري <ArrowLeft size={17} /></a></>}{session.user ? <button onClick={() => void session.logout()}>تسجيل الخروج</button> : <button onClick={closeMenuThen(() => setAuthOpen(true))}>تسجيل الدخول</button>}<button onClick={closeMenuThen(nav.onFavorites)}>المفضلة <Heart size={17} /></button></nav>}
+    {menuOpen && <nav className="mobile-nav" aria-label="قائمة الموبايل"><button className={nav.isShopAllActive ? "active" : undefined} aria-current={nav.isShopAllActive ? "page" : undefined} onClick={closeMenuThen(nav.onShopAll)}>اكتشف المجموعة <ArrowLeft size={17} /></button><a {...navLink("/matches")}>تذاكر المباريات <ArrowLeft size={17} /></a><a {...navLink("/season-pass")}>التذكرة الموسمية <ArrowLeft size={17} /></a><a {...navLink("/events")}>الفعاليات <ArrowLeft size={17} /></a>{rentalsEnabled && <a {...navLink("/rentals")}>تأجير المرافق <ArrowLeft size={17} /></a>}<a {...navLink("/news")}>الأخبار <ArrowLeft size={17} /></a><a {...navLink("/gallery", { also: ["/videos"] })}>المعرض <ArrowLeft size={17} /></a>{session.user && <><a {...navLink("/orders")}>طلباتي <ArrowLeft size={17} /></a><a {...navLink("/tickets")}>تذاكري <ArrowLeft size={17} /></a>{rentalsEnabled && <a {...navLink("/my-rentals")}>حجوزات المرافق <ArrowLeft size={17} /></a>}</>}{session.user ? <button onClick={() => void session.logout()}>تسجيل الخروج</button> : <button onClick={closeMenuThen(() => setAuthOpen(true))}>تسجيل الدخول</button>}<button onClick={closeMenuThen(nav.onFavorites)}>المفضلة <Heart size={17} /></button></nav>}
     {searchOpen && <div className="search-bar"><Search size={20} /><input ref={searchRef} value={search.query} maxLength={100} onChange={e => search.onQueryChange(e.target.value)} onKeyDown={e => { if (e.key === "Enter") search.onSubmit(); if (e.key === "Escape") setSearchOpen(false); }} placeholder="ابحث عن طقمك القادم…" aria-label="ابحث في المنتجات" />{search.query && <button className="icon-button" aria-label="مسح البحث" title="مسح البحث" onClick={() => search.onQueryChange("")}><X size={18} /></button>}<button className="text-button" onClick={search.onSubmit}>عرض النتائج <ArrowLeft size={16} /></button></div>}
 
     {children(api)}

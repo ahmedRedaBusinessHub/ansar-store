@@ -15,6 +15,37 @@ type TabbyEligibility = {
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const ERRORS: Record<InstalmentEntity["type"], Record<string, string>> = {
+  ORDER: {
+    AMOUNT_MISMATCH: "تغيّر مبلغ الطلب. حدّث الصفحة ثم حاول مجددًا.",
+    ENTITY_NOT_AWAITING_PAYMENT: "هذا الطلب مدفوع أو لم يعد قابلًا للدفع.",
+  },
+  SEASON_PASS: {
+    AMOUNT_MISMATCH: "تغيّر سعر التذكرة. حدّث الصفحة ثم حاول مجددًا.",
+    ENTITY_NOT_AWAITING_PAYMENT: "هذه التذكرة مدفوعة أو انتهت مهلة حجزها.",
+  },
+  EVENT: {
+    AMOUNT_MISMATCH: "تغيّر سعر الحجز. حدّث الصفحة ثم حاول مجددًا.",
+    ENTITY_NOT_AWAITING_PAYMENT: "هذا الحجز مدفوع أو انتهت مهلته.",
+  },
+  MATCH_BOOKING: {
+    AMOUNT_MISMATCH: "تغيّر سعر التذكرة. حدّث الصفحة ثم حاول مجددًا.",
+    ENTITY_NOT_AWAITING_PAYMENT: "هذه التذكرة مدفوعة أو انتهت مهلة حجزها.",
+  },
+  RENTAL_BOOKING: {
+    AMOUNT_MISMATCH: "تغيّر مبلغ الحجز. حدّث الصفحة ثم حاول مجددًا.",
+    ENTITY_NOT_AWAITING_PAYMENT: "انتهت مهلة الحجز أو تم دفعه.",
+  },
+};
+
+const SIGN_IN: Record<InstalmentEntity["type"], string> = {
+  ORDER: "سجّل الدخول من صفحة المتجر ثم عد لإكمال الدفع.",
+  SEASON_PASS: "سجّل الدخول من صفحة التذكرة الموسمية ثم عد لإكمال الدفع.",
+  EVENT: "سجّل الدخول من صفحة الفعالية ثم عد لإكمال الدفع.",
+  MATCH_BOOKING: "سجّل الدخول من صفحة المباراة ثم حاول مجددًا.",
+  RENTAL_BOOKING: "سجّل الدخول من صفحة الخدمة ثم عد لإكمال الدفع.",
+};
+
 export default function TabbyOption({ entity, amountHalalah }: { entity: InstalmentEntity; amountHalalah: number }) {
   const [eligibility, setEligibility] = useState<TabbyEligibility | null>(null);
   const [email, setEmail] = useState("");
@@ -129,7 +160,7 @@ export default function TabbyOption({ entity, amountHalalah }: { entity: Instalm
       }
 
       if (response.status === 401) {
-        setError("سجّل الدخول ثم حاول مجددًا.");
+        setError(SIGN_IN[entity.type] ?? "سجّل الدخول ثم حاول مجددًا.");
       } else if (response.status === 429) {
         setError("محاولات كثيرة. انتظر دقيقة ثم حاول مجددًا.");
       } else if (body.code === "EMAIL_IN_USE") {
@@ -144,6 +175,8 @@ export default function TabbyOption({ entity, amountHalalah }: { entity: Instalm
         }));
       } else if (body.code === "INSTALMENTS_REJECTED") {
         setError(tabbyRejectionMessage(body.rejectionReason));
+      } else if (body.code && ERRORS[entity.type]?.[body.code]) {
+        setError(ERRORS[entity.type][body.code]);
       } else {
         setError("تعذّر فتح تابي الآن. جرّب طريقة دفع أخرى.");
       }

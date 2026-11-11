@@ -24,8 +24,10 @@ export default function TicketResultClient() {
   const entityId = !target ? ""
     : target.kind === "pass" ? target.passId
     : target.kind === "booking" ? target.bookingId
+    : target.kind === "rental" ? target.bookingId
     : target.subscriptionId;
   const isEvent = kind === "event" || kind === "event-add";
+  const isRental = kind === "rental";
   const paymentId = params.get("payment") ?? "";
   const providerId = params.get("id") ?? "";
   const providerMessage = (params.get("message") ?? "").slice(0, 200);
@@ -86,7 +88,7 @@ export default function TicketResultClient() {
       return false;
     };
 
-    const load = kind === "pass" ? loadPass : isEvent ? loadEvent : loadTickets;
+    const load = kind === "pass" ? loadPass : isEvent ? loadEvent : isRental ? (async () => true) : loadTickets;
 
     (async () => {
       // Free section or free pass: confirmed at booking time, there is no payment to verify.
@@ -120,17 +122,19 @@ export default function TicketResultClient() {
     })();
 
     return () => { cancelled = true; };
-  }, [kind, entityId, paymentId, providerId, isEvent]);
+  }, [kind, entityId, paymentId, providerId, isEvent, isRental]);
 
   const isPass = kind === "pass";
-  const myHref = isPass ? "/tickets#season-passes" : isEvent ? "/tickets#events" : "/tickets";
+  const myHref = isPass ? "/tickets#season-passes" : isEvent ? "/tickets#events" : isRental ? "/my-rentals" : "/tickets";
   const retryHref = isPass
     ? `/checkout/tickets/pay?pass=${encodeURIComponent(entityId)}`
     : kind === "event"
       ? `/checkout/tickets/pay?event=${encodeURIComponent(entityId)}`
       : kind === "event-add"
         ? "/tickets#events"
-        : `/checkout/tickets/pay?booking=${encodeURIComponent(entityId)}`;
+        : kind === "rental"
+          ? `/checkout/tickets/pay?rental=${encodeURIComponent(entityId)}`
+          : `/checkout/tickets/pay?booking=${encodeURIComponent(entityId)}`;
 
   return <main className="co-shell" dir="rtl">
     <div className="co-card tk-result" aria-live="polite">
@@ -153,7 +157,13 @@ export default function TicketResultClient() {
             : <EventTicketCard booking={eventBooking} />}
         <a className="acc-primary" href={myHref}>تذاكري</a>
       </>}
-      {view === "paid" && !isPass && !isEvent && <>
+      {view === "paid" && isRental && <>
+        <h1>تم! تم تأكيد حجز المرفق</h1>
+        <p>تم استلام مبلغ الحجز بنجاح.</p>
+        <a className="acc-primary" href={`/my-rentals/bookings/${encodeURIComponent(entityId)}`}>عرض الحجز</a>
+        <a className="co-back" href="/rentals">تأجير المرافق</a>
+      </>}
+      {view === "paid" && !isPass && !isEvent && !isRental && <>
         <h1>تم! تذاكرك جاهزة</h1>
         {bookings === null
           ? <p role="status">نجهّز تذاكرك…</p>
@@ -169,12 +179,12 @@ export default function TicketResultClient() {
       </>}
       {view === "pending" && <>
         <h1>ما زلنا ننتظر التأكيد</h1>
-        <p>{isPass ? "ستظهر تذكرتك" : "ستظهر التذاكر"} في صفحة «تذاكري» خلال دقائق. لا تكرر الدفع.</p>
-        <a className="acc-primary" href={myHref}>تذاكري</a>
+        <p>{isPass ? "ستظهر تذكرتك" : isRental ? "سيظهر حجزك" : "ستظهر التذاكر"} في صفحة {isRental ? "«حجوزات المرافق»" : "«تذاكري»"} خلال دقائق. لا تكرر الدفع.</p>
+        <a className="acc-primary" href={myHref}>{isRental ? "حجوزات المرافق" : "تذاكري"}</a>
       </>}
       {view === "invalid" && <>
         <h1>رابط غير صالح</h1>
-        <a className="co-back" href={isPass ? "/season-pass" : isEvent ? "/events" : "/matches"}>{isPass ? "التذكرة الموسمية" : isEvent ? "الفعاليات" : "تذاكر المباريات"}</a>
+        <a className="co-back" href={isPass ? "/season-pass" : isEvent ? "/events" : isRental ? "/rentals" : "/matches"}>{isPass ? "التذكرة الموسمية" : isEvent ? "الفعاليات" : isRental ? "تأجير المرافق" : "تذاكر المباريات"}</a>
       </>}
     </div>
   </main>;
