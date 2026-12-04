@@ -63,3 +63,9 @@ test("bindProviderPayment does not retry a permanent refusal, and refuses a paym
   assert.equal(n, 1);
   await assert.rejects(bindProviderPayment(P, {}, mismatch), ProviderBindingError);
 });
+
+test("every web-api call identifies the storefront (Payment.source = WEB)", async () => {
+  const { upstreamHeaders } = await import("../lib/upstream");
+  assert.equal(upstreamHeaders({})["X-Api-Client"], "storefront");
+  assert.equal(upstreamHeaders({ token: "t", body: {} })["X-Api-Client"], "storefront");
+});

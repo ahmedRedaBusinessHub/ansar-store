@@ -46,7 +46,9 @@ export type UpstreamInit = {
 const MIN_PROXY_SECRET_LENGTH = 32;
 
 export function upstreamHeaders(init: UpstreamInit): Record<string, string> {
-  const headers: Record<string, string> = { Accept: "application/json", "Accept-Language": "ar" };
+  // X-Api-Client lets web-api tell website traffic from the app (request log,
+  // Payment.source). Informational only — never used for authorization.
+  const headers: Record<string, string> = { Accept: "application/json", "Accept-Language": "ar", "X-Api-Client": "storefront" };
   if (init.body !== undefined) headers["Content-Type"] = "application/json";
   if (init.token) headers.Authorization = `Bearer ${init.token}`;
   const secret = process.env.STOREFRONT_PROXY_SECRET ?? "";
