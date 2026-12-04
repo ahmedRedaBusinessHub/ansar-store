@@ -6,6 +6,7 @@ import { PENDING_PAYMENT_KEY, readPendingPayment, type PendingPayment } from "..
 import { moyasarMethodConfig, readMethodFlags } from "../../../lib/payment-methods";
 import TamaraOption from "./tamara-option";
 import TabbyOption from "./tabby-option";
+import { bindProviderPayment } from "@/lib/moyasar-binding";
 
 declare global {
   interface Window { Moyasar?: { init(config: Record<string, unknown>): void } }
@@ -74,6 +75,8 @@ export default function PayClient() {
         ...methodConfig,
         language: "ar",
         metadata: payment.metadata,
+        // Record Moyasar's id before 3-D Secure so the webhook can match it (see lib/moyasar-binding).
+        on_completed: (moyasarPayment: { id?: unknown }) => bindProviderPayment(payment.paymentId, moyasarPayment),
       });
     }).catch(() => setError("تعذّر تحميل نموذج الدفع. حاول مجددًا."));
   }, [payment, orderId]);

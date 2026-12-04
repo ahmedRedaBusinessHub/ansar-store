@@ -9,6 +9,7 @@ import { moyasarMethodConfig, readMethodFlags } from "@/lib/payment-methods";
 import type { PendingPayment } from "@/lib/pending-payment";
 import { rentalErrorMessage } from "@/lib/rentals";
 import { formatClock, holdSecondsLeft, parseTicketCheckoutParams, type TicketCheckoutTarget } from "@/lib/season-pass";
+import { bindProviderPayment } from "@/lib/moyasar-binding";
 
 const money = (halalah: number) => `${new Intl.NumberFormat("ar-SA", { maximumFractionDigits: 2 }).format(halalah / 100)} ر.س`;
 
@@ -151,6 +152,8 @@ function TicketPayment({ target, expires }: { target: TicketCheckoutTarget; expi
         ...methodConfig,
         language: "ar",
         metadata: payment.metadata,
+        // Record Moyasar's id before 3-D Secure so the webhook can match it (see lib/moyasar-binding).
+        on_completed: (moyasarPayment: { id?: unknown }) => bindProviderPayment(payment.paymentId, moyasarPayment),
       });
     }).catch(() => setError("تعذّر تحميل نموذج الدفع. حاول مجددًا."));
   }, [payment, expired, copy.resultQuery]);
